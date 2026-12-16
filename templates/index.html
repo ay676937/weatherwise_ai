@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeatherWise Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
+
+  <header class="header">
+    <div class="brand">
+      <span class="logo">⛅</span>
+      <div>
+        <h1>WeatherWise</h1>
+        <p class="tagline">Hi {{ username }}{% if is_guest %} <span style="opacity:0.75">(Guest)</span>{% endif %} · {{ professions[profession].label if profession in professions else 'User' }}</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="loc-btn" class="ghost-btn">📍 Near me</button>
+      <button type="button" id="unit-btn" class="ghost-btn">°C</button>
+      <button type="button" id="theme-btn" class="ghost-btn">🌙</button>
+      <button type="button" id="opts-btn" class="ghost-btn">⚙️ Options</button>
+      <a class="ghost-btn" href="{{ url_for('logout') }}">{% if is_guest %}Exit guest{% else %}Logout{% endif %}</a>
+    </div>
+    <form id="search-form" class="search-form" autocomplete="off">
+      <input id="city-input" type="search" name="city" placeholder="Any city worldwide or Indian state…" required maxlength="80" />
+      <button type="submit" id="search-btn">Search</button>
+    </form>
+  </header>
+
+  <section id="options-panel" class="options-panel hidden">
+    <div class="options-inner">
+      <h3>Preferences</h3>
+      <div class="options-grid">
+        <label class="opt">
+          <span>Forecast days</span>
+          <select id="opt-days"><option value="3">3 days</option><option value="7" selected>7 days</option></select>
+        </label>
+        <label class="opt">
+          <span>Activity focus</span>
+          <select id="opt-activity">
+            <option value="general">General</option>
+            <option value="sports">Outdoor sports</option>
+            <option value="travel">Travel</option>
+            <option value="farming">Farming</option>
+          </select>
+        </label>
+        <label class="opt">
+          <span>Profession</span>
+          <select id="opt-profession">
+            {% for key, meta in professions.items() %}
+            <option value="{{ key }}" {% if key == profession %}selected{% endif %}>{{ meta.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="opt">
+          <span>Theme</span>
+          <select id="opt-theme"><option value="dark" selected>Dark</option><option value="light">Light</option></select>
+        </label>
+      </div>
+      <p class="options-hint">Profession is saved to your account and shapes tips.</p>
+    </div>
+  </section>
+
+  <div id="recent" class="recent hidden"></div>
+
+  <main class="main">
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <section id="dashboard" class="dashboard hidden">
+      <div class="location-row">
+        <div>
+          <h2 id="location-name"></h2>
+          <p id="location-meta" class="muted"></p>
+        </div>
+        <div id="map-badge" class="map-badge hidden"><span id="map-badge-temp"></span></div>
+      </div>
+
+      <section id="alerts" class="alerts-section hidden"></section>
+
+      <div class="hero-grid">
+        <div class="current-card">
+          <div class="current-main">
+            <div class="temp-block">
+              <span id="current-temp" class="temp"></span>
+              <span id="current-desc" class="desc"></span>
+            </div>
+            <div class="feels">Feels like <strong id="feels-like"></strong></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="label">Humidity</span><span id="humidity" class="value"></span></div>
+            <div class="stat"><span class="label">Wind</span><span id="wind" class="value"></span></div>
+            <div class="stat"><span class="label">Precip</span><span id="precip" class="value"></span></div>
+            <div class="stat aqi-stat"><span class="label">Air Quality</span><span id="aqi-value" class="value"></span></div>
+          </div>
+        </div>
+        <div class="map-card">
+          <div id="map" class="map"></div>
+          <p class="map-caption" id="map-caption">Location on map</p>
+        </div>
+      </div>
+
+      <section class="section charts-section">
+        <h3>Temperature &amp; rain charts</h3>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h4>Next 24 hours — temperature</h4>
+            <canvas id="tempChart" height="160"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Next 24 hours — rain chance %</h4>
+            <canvas id="rainChart" height="160"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="tips-card">
+        <div class="tips-header">
+          <span id="tips-emoji" class="tips-emoji">🌤️</span>
+          <h3>Smart Outfit &amp; Activity</h3>
+        </div>
+        <div class="tips-body">
+          <div class="tip"><span class="tip-label">What to wear</span><p id="tip-outfit"></p></div>
+          <div class="tip"><span class="tip-label">Good for</span><p id="tip-activity"></p></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h3>Related news</h3>
+        <div id="news-links" class="news-links"></div>
+      </section>
+      <section class="section">
+        <h3>Next 24 hours</h3>
+        <div id="hourly" class="hourly-scroll"></div>
+      </section>
+      <section class="section">
+        <h3 id="daily-title">7-day forecast</h3>
+        <div id="daily" class="daily-grid"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer"><p>Open-Meteo · OpenStreetMap · Chart.js · Flask · Session login</p></footer>
+
+  <script>
+    window.WW_USER = {
+      username: {{ username|tojson }},
+      profession: {{ profession|tojson }},
+      homeCity: {{ home_city|tojson }},
+      isGuest: {{ (is_guest|default(false))|tojson }}
+    };
+  </script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
